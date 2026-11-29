@@ -1,0 +1,42 @@
+name: Build Aum APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Unpack Aum source
+        run: unzip -q -o aum_src.zip
+      - name: Create the Android project
+        run: flutter create --platforms=android --org com.aum --project-name aum build_app
+      - name: Copy Aum into it
+        run: |
+          cp src/pubspec.yaml build_app/pubspec.yaml
+          rm -rf build_app/lib build_app/test
+          mkdir -p build_app/lib build_app/assets
+          cp src/lib/*.dart build_app/lib/
+          cp src/assets/* build_app/assets/
+          cp -r branding/res/* build_app/android/app/src/main/res/
+      - name: Patch permissions, name and minSdk
+        run: python3 scripts/patch_android.py build_app
+      - name: Build APK
+        run: |
+          cd build_app
+          flutter pub get
+          flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aum-apk
+          path: build_app/build/app/outputs/flutter-apk/app-release.apk
+          
