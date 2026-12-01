@@ -17,7 +17,13 @@ jobs:
           channel: stable
           cache: true
       - name: Unpack Aum source
-        run: unzip -q -o aum_src.zip
+        run: |
+          ls -l *.zip
+          for z in aum_code.zip aum_assets.zip; do
+            if [ ! -f "$z" ]; then echo "MISSING $z - upload it to the repo root"; exit 1; fi
+            unzip -tq "$z" || { echo "$z is damaged (upload was cut off). Delete it on GitHub and upload it again."; exit 1; }
+            unzip -q -o "$z"
+          done
       - name: Create the Android project
         run: flutter create --platforms=android --org com.aum --project-name aum build_app
       - name: Copy Aum into it
@@ -26,7 +32,7 @@ jobs:
           rm -rf build_app/lib build_app/test
           mkdir -p build_app/lib build_app/assets
           cp src/lib/*.dart build_app/lib/
-          cp src/assets/* build_app/assets/
+          cp -r src/assets/. build_app/assets/
           cp -r branding/res/* build_app/android/app/src/main/res/
       - name: Patch permissions, name and minSdk
         run: python3 scripts/patch_android.py build_app
